@@ -1,6 +1,6 @@
 """
 数据库连接管理
-支持SQLite和PostgreSQL，使用连接池
+支持SQLite、PostgreSQL和Supabase，使用连接池
 """
 
 from contextlib import contextmanager
@@ -25,7 +25,7 @@ class Database:
         Args:
             db_url: 数据库连接URL，如果为None则从settings获取
         """
-        self.database_url = db_url or settings.database_url
+        self.database_url = db_url or settings.get_database_url()
 
         # 判断数据库类型
         self.is_sqlite = self.database_url.startswith("sqlite")
@@ -78,7 +78,7 @@ class Database:
                 )
 
         elif self.is_postgres:
-            # PostgreSQL配置
+            # PostgreSQL/Supabase配置
             engine_kwargs.update(
                 {
                     "poolclass": QueuePool,
@@ -107,6 +107,19 @@ class Database:
                 except Exception as e:
                     logger.warning(f"加载sqlite-vec扩展失败（可能未安装）: {e}")
                 cursor.close()
+
+        elif self.is_postgres:
+            # Supabase/PostgreSQL特殊配置：启用pgvector扩展
+            @event.listens_for(engine, "connect")
+            def set_postgres_extensions(dbapi_conn, connection_record):
+                try:
+                    cursor = dbapi_conn.cursor()
+                    cursor.execute("CREATE EXTENSION IF NOT EXISTS vector")
+                    cursor.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")  # 可选：全文搜索
+                    cursor.close()
+                    logger.info("pgvector扩展加载成功")
+                except Exception as e:
+                    logger.warning(f"加载pgvector扩展失败: {e}")
 
         return engine
 
@@ -202,6 +215,9 @@ class Database:
         try:
             with self.get_session_context() as session:
                 session.execute(text("SELECT 1"))
+                # Supabase/PostgreSQL: 测试pgvector扩展
+                if self.is_postgres:
+                    session.execute(text("SELECT '[1,2]'::vector"))
             return True
         except Exception as e:
             logger.error(f"数据库连接检查失败: {e}")

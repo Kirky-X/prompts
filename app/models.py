@@ -23,6 +23,14 @@ from sqlalchemy.ext.declarative import declarative_base, DeclarativeMeta
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
+# 导入pgvector支持
+try:
+    from sqlalchemy.dialects.postgresql import VECTOR
+except ImportError:
+    VECTOR = None
+
+from app.config import settings
+
 Base: DeclarativeMeta = declarative_base()
 
 
@@ -329,17 +337,22 @@ class ClientPrinciple(Base, TimestampMixin):  # type: ignore
 
 
 class PromptEmbedding(Base, TimestampMixin):  # type: ignore
-    """语义搜索向量表"""
+    """Prompt嵌入向量表"""
 
     __tablename__ = "prompt_embeddings"
 
     prompt_id = Column(
         Integer, ForeignKey("prompts.id", ondelete="CASCADE"), primary_key=True
     )
-    embedding = Column(Text, nullable=False)  # 存储为Base64或JSON
+    # 根据数据库类型选择合适的向量存储方式
+    embedding = Column(
+        VECTOR(settings.embedding_dimension) if VECTOR and settings.database_type in ["postgresql", "supabase"] 
+        else Text, 
+        nullable=False
+    )  # pgvector for PostgreSQL/Supabase, Text for SQLite
     content_hash = Column(String(64), nullable=False, index=True)
-    dimension = Column(Integer, nullable=False)
-    model = Column(String(100))
+    dimension = Column(Integer, nullable=False, default=settings.embedding_dimension)
+    model = Column(String(100), default=settings.embedding_model)
 
     # 关系
     prompt = relationship("Prompt", back_populates="embedding")

@@ -1,7 +1,7 @@
 [project]
 name = "prompts-app"
-version = "0.1.0"
-description = "Prompt Management Platform"
+version = "0.2.0"
+description = "Prompt Management Platform with Supabase Support"
 requires-python = ">=3.11,<3.12"
 dependencies = [
     "fastapi>=0.120.0",
@@ -16,6 +16,8 @@ dependencies = [
     "sqlite-vec>=0.1.6",
     "pytest-cov>=7.0.0",
     "pytest-asyncio>=1.2.0",
+    "pgvector>=0.2.0",
+    "psycopg2-binary>=2.9.0",
 ]
 
 [project.optional-dependencies]

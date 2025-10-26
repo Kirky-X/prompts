@@ -1,6 +1,7 @@
 """
 应用配置管理
 使用Pydantic进行配置验证和环境变量管理
+优化：添加Supabase支持；环境变量优先级已由Pydantic BaseSettings处理 (.env > 默认)
 """
 
 from typing import Optional, List
@@ -13,6 +14,7 @@ class Settings(BaseSettings):  # type: ignore
     """应用设置"""
 
     # 数据库配置
+    database_type: str = "sqlite"  # "sqlite", "postgresql", "supabase"
     DATABASE_URL: str = Field(
         default="sqlite:///./prompts.db",
         description="数据库连接URL，支持SQLite和PostgreSQL",
@@ -25,6 +27,9 @@ class Settings(BaseSettings):  # type: ignore
     postgres_user: str = "postgres"
     postgres_password: str = ""
     postgres_db: str = "prompts"
+
+    # Supabase配置（当database_type为supabase时使用）
+    supabase_url: Optional[str] = None  # e.g., "postgresql://postgres:[YOUR-PASSWORD]@db.[PROJECT-REF].supabase.co:5432/postgres"
 
     # Redis配置
     redis_host: str = "localhost"
@@ -40,8 +45,8 @@ class Settings(BaseSettings):  # type: ignore
 
     # API配置
     api_title: str = "Prompt Management API"
-    api_version: str = "1.0.0"
-    api_description: str = "提示词管理系统API"
+    api_version: str = "0.2.0"
+    api_description: str = "提示词管理系统API - 支持Supabase"
 
     # 安全配置
     secret_key: str = "your-secret-key-here"
@@ -106,7 +111,22 @@ class Settings(BaseSettings):  # type: ignore
     @property
     def database_url(self) -> str:
         """获取数据库连接URL"""
-        return self.DATABASE_URL
+        return self.get_database_url()
+
+    def get_database_url(self) -> str:
+        """根据配置生成数据库URL"""
+        if self.database_type == "sqlite":
+            return self.DATABASE_URL
+        elif self.database_type == "postgresql":
+            if not all([self.postgres_host, self.postgres_user, self.postgres_password, self.postgres_db]):
+                raise ValueError("PostgreSQL配置不完整")
+            return f"postgresql://{self.postgres_user}:{self.postgres_password}@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+        elif self.database_type == "supabase":
+            if not self.supabase_url:
+                raise ValueError("Supabase URL配置不完整")
+            return self.supabase_url
+        else:
+            raise ValueError(f"不支持的数据库类型: {self.database_type}")
 
     def get_postgres_url(self) -> str:
         """构建PostgreSQL连接URL"""
