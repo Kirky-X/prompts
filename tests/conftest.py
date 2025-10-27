@@ -38,6 +38,8 @@ def cleanup_test_databases():
     test_db_files = [
         "/home/project/prompts/test_prompts.db",
         "/home/project/prompts/prompts.db",
+        "/home/project/prompts/prompts.db-shm",  # 添加shm文件
+        "/home/project/prompts/prompts.db-wal",  # 添加wal文件
     ]
 
     # 测试开始前清理
