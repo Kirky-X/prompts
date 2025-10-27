@@ -1,7 +1,11 @@
-"""
-应用配置管理
-使用Pydantic进行配置验证和环境变量管理
-优化：添加Supabase支持；环境变量优先级已由Pydantic BaseSettings处理 (.env > 默认)
+"""Application configuration management.
+
+This module provides comprehensive configuration management using Pydantic for
+validation and environment variable handling. Features include:
+- Supabase database support with automatic URL generation
+- Environment variable priority handling (.env > defaults)
+- Production-ready settings for database, caching, logging, and security
+- Support for multiple embedding providers (Ollama, OpenAI)
 """
 
 from typing import Optional, List
@@ -11,7 +15,12 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):  # type: ignore
-    """应用设置"""
+    """Application settings with comprehensive configuration options.
+    
+    This class defines all configuration settings for the application, including
+    database connections, caching, logging, security, and embedding providers.
+    All settings can be overridden via environment variables.
+    """
 
     # 数据库配置
     database_type: str = "sqlite"  # "sqlite", "postgresql", "supabase"
@@ -110,31 +119,46 @@ class Settings(BaseSettings):  # type: ignore
 
     @property
     def database_url(self) -> str:
-        """获取数据库连接URL"""
+        """Get the database connection URL.
+        
+        Returns:
+            The appropriate database URL based on the configured database type.
+        """
         return self.get_database_url()
 
     def get_database_url(self) -> str:
-        """根据配置生成数据库URL"""
+        """Generate database URL based on configuration.
+        
+        Returns:
+            The database connection URL string.
+            
+        Raises:
+            ValueError: If the database configuration is incomplete or unsupported.
+        """
         if self.database_type == "sqlite":
             return self.DATABASE_URL
         elif self.database_type == "postgresql":
             if not all([self.postgres_host, self.postgres_user, self.postgres_password, self.postgres_db]):
-                raise ValueError("PostgreSQL配置不完整")
+                raise ValueError("PostgreSQL configuration is incomplete")
             return f"postgresql://{self.postgres_user}:{self.postgres_password}@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
         elif self.database_type == "supabase":
             if not self.supabase_url:
-                raise ValueError("Supabase URL配置不完整")
+                raise ValueError("Supabase URL configuration is incomplete")
             return self.supabase_url
         else:
-            raise ValueError(f"不支持的数据库类型: {self.database_type}")
+            raise ValueError(f"Unsupported database type: {self.database_type}")
 
     def get_postgres_url(self) -> str:
-        """构建PostgreSQL连接URL"""
+        """Build PostgreSQL connection URL.
+        
+        Returns:
+            A PostgreSQL connection URL string.
+        """
         return (
             f"postgresql://{self.postgres_user}:{self.postgres_password}"
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
         )
 
 
-# 全局设置实例
+# Global settings instance
 settings = Settings()
